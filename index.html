@@ -1,0 +1,1314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#1976D2">
+    <title>Nitesh - Video Clipper</title>
+    
+    <!-- Font Awesome 6 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+    
+    <!-- FFmpeg.wasm Latest -->
+    <script src="https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.js"></script>
+    
+    <style>
+        /* ============================================
+           RESET & BASE STYLES
+           ============================================ */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        :root {
+            /* Material Design Colors */
+            --primary: #1976D2;
+            --primary-dark: #1565C0;
+            --primary-light: #42A5F5;
+            --accent: #FF5722;
+            --success: #4CAF50;
+            --warning: #FF9800;
+            --error: #F44336;
+            
+            /* Light Theme */
+            --bg-primary: #FAFAFA;
+            --bg-secondary: #FFFFFF;
+            --bg-elevated: #FFFFFF;
+            --text-primary: #212121;
+            --text-secondary: #757575;
+            --divider: #E0E0E0;
+            --shadow: rgba(0, 0, 0, 0.1);
+            --shadow-elevated: rgba(0, 0, 0, 0.15);
+            
+            /* Spacing */
+            --spacing-xs: 4px;
+            --spacing-sm: 8px;
+            --spacing-md: 16px;
+            --spacing-lg: 24px;
+            --spacing-xl: 32px;
+            
+            /* Border Radius */
+            --radius-sm: 4px;
+            --radius-md: 8px;
+            --radius-lg: 12px;
+            --radius-xl: 16px;
+            
+            /* Transitions */
+            --transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        body {
+            font-family: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        /* Dark Mode */
+        body.dark-mode {
+            --bg-primary: #121212;
+            --bg-secondary: #1E1E1E;
+            --bg-elevated: #2C2C2C;
+            --text-primary: #FFFFFF;
+            --text-secondary: #B0B0B0;
+            --divider: #383838;
+            --shadow: rgba(0, 0, 0, 0.3);
+            --shadow-elevated: rgba(0, 0, 0, 0.5);
+        }
+
+        /* ============================================
+           HEADER / APP BAR
+           ============================================ */
+        .app-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 56px;
+            background: var(--primary);
+            color: white;
+            display: flex;
+            align-items: center;
+            padding: 0 var(--spacing-md);
+            box-shadow: 0 2px 4px var(--shadow);
+            z-index: 1000;
+        }
+
+        .app-bar h1 {
+            font-size: 20px;
+            font-weight: 500;
+            flex: 1;
+        }
+
+        .icon-btn {
+            width: 40px;
+            height: 40px;
+            border: none;
+            background: transparent;
+            color: white;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background var(--transition);
+        }
+
+        .icon-btn:active {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        /* ============================================
+           MAIN CONTAINER
+           ============================================ */
+        .container {
+            padding-top: 56px;
+            min-height: 100vh;
+            padding-bottom: var(--spacing-lg);
+        }
+
+        .screen {
+            display: none;
+            animation: fadeIn 0.3s ease-in;
+        }
+
+        .screen.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* ============================================
+           CARDS
+           ============================================ */
+        .card {
+            background: var(--bg-secondary);
+            border-radius: var(--radius-lg);
+            padding: var(--spacing-lg);
+            margin: var(--spacing-md);
+            box-shadow: 0 2px 8px var(--shadow);
+        }
+
+        .card-title {
+            font-size: 18px;
+            font-weight: 500;
+            margin-bottom: var(--spacing-md);
+            color: var(--text-primary);
+        }
+
+        .card-subtitle {
+            font-size: 14px;
+            color: var(--text-secondary);
+            margin-bottom: var(--spacing-lg);
+        }
+
+        /* ============================================
+           BUTTONS
+           ============================================ */
+        .btn {
+            width: 100%;
+            padding: var(--spacing-md);
+            border: none;
+            border-radius: var(--radius-md);
+            font-size: 16px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all var(--transition);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: var(--spacing-sm);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+        }
+
+        .btn-primary:active {
+            background: var(--primary-dark);
+            transform: scale(0.98);
+        }
+
+        .btn-secondary {
+            background: transparent;
+            border: 2px solid var(--primary);
+            color: var(--primary);
+        }
+
+        .btn-secondary:active {
+            background: rgba(25, 118, 210, 0.1);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: var(--spacing-md);
+            margin-top: var(--spacing-lg);
+        }
+
+        /* ============================================
+           UPLOAD SECTION
+           ============================================ */
+        .upload-area {
+            border: 2px dashed var(--divider);
+            border-radius: var(--radius-lg);
+            padding: var(--spacing-xl);
+            text-align: center;
+            cursor: pointer;
+            transition: all var(--transition);
+            background: var(--bg-elevated);
+        }
+
+        .upload-area:hover {
+            border-color: var(--primary);
+            background: rgba(25, 118, 210, 0.05);
+        }
+
+        .upload-icon {
+            font-size: 64px;
+            color: var(--primary);
+            margin-bottom: var(--spacing-md);
+        }
+
+        .upload-text {
+            font-size: 16px;
+            color: var(--text-primary);
+            margin-bottom: var(--spacing-sm);
+        }
+
+        .upload-subtext {
+            font-size: 14px;
+            color: var(--text-secondary);
+        }
+
+        #videoInput {
+            display: none;
+        }
+
+        .or-divider {
+            text-align: center;
+            margin: var(--spacing-lg) 0;
+            position: relative;
+            color: var(--text-secondary);
+        }
+
+        .or-divider::before,
+        .or-divider::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            width: 40%;
+            height: 1px;
+            background: var(--divider);
+        }
+
+        .or-divider::before {
+            left: 0;
+        }
+
+        .or-divider::after {
+            right: 0;
+        }
+
+        /* ============================================
+           VIDEO PREVIEW
+           ============================================ */
+        .video-preview {
+            margin-top: var(--spacing-lg);
+            display: none;
+        }
+
+        .video-preview.active {
+            display: block;
+        }
+
+        .video-container {
+            position: relative;
+            width: 100%;
+            border-radius: var(--radius-md);
+            overflow: hidden;
+            background: #000;
+        }
+
+        #previewVideo {
+            width: 100%;
+            display: block;
+        }
+
+        .video-info {
+            margin-top: var(--spacing-md);
+            padding: var(--spacing-md);
+            background: var(--bg-elevated);
+            border-radius: var(--radius-md);
+        }
+
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            padding: var(--spacing-sm) 0;
+            font-size: 14px;
+        }
+
+        .info-label {
+            color: var(--text-secondary);
+        }
+
+        .info-value {
+            color: var(--text-primary);
+            font-weight: 500;
+        }
+
+        /* ============================================
+           SETTINGS
+           ============================================ */
+        .setting-item {
+            padding: var(--spacing-md) 0;
+            border-bottom: 1px solid var(--divider);
+        }
+
+        .setting-item:last-child {
+            border-bottom: none;
+        }
+
+        .setting-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: var(--spacing-sm);
+        }
+
+        .setting-label {
+            font-size: 16px;
+            color: var(--text-primary);
+            font-weight: 500;
+        }
+
+        .setting-description {
+            font-size: 14px;
+            color: var(--text-secondary);
+            margin-top: var(--spacing-xs);
+        }
+
+        /* Toggle Switch */
+        .toggle-switch {
+            position: relative;
+            width: 48px;
+            height: 24px;
+            background: var(--divider);
+            border-radius: 12px;
+            cursor: pointer;
+            transition: background var(--transition);
+        }
+
+        .toggle-switch.active {
+            background: var(--primary);
+        }
+
+        .toggle-switch::after {
+            content: '';
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 20px;
+            height: 20px;
+            background: white;
+            border-radius: 50%;
+            transition: transform var(--transition);
+        }
+
+        .toggle-switch.active::after {
+            transform: translateX(24px);
+        }
+
+        /* Radio Buttons */
+        .radio-group {
+            margin-top: var(--spacing-md);
+        }
+
+        .radio-item {
+            display: flex;
+            align-items: center;
+            padding: var(--spacing-md);
+            margin-bottom: var(--spacing-sm);
+            background: var(--bg-elevated);
+            border-radius: var(--radius-md);
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: all var(--transition);
+        }
+
+        .radio-item:hover {
+            background: rgba(25, 118, 210, 0.05);
+        }
+
+        .radio-item.selected {
+            border-color: var(--primary);
+            background: rgba(25, 118, 210, 0.1);
+        }
+
+        .radio-circle {
+            width: 20px;
+            height: 20px;
+            border: 2px solid var(--divider);
+            border-radius: 50%;
+            margin-right: var(--spacing-md);
+            position: relative;
+            transition: border-color var(--transition);
+        }
+
+        .radio-item.selected .radio-circle {
+            border-color: var(--primary);
+        }
+
+        .radio-item.selected .radio-circle::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 10px;
+            height: 10px;
+            background: var(--primary);
+            border-radius: 50%;
+        }
+
+        .radio-label {
+            flex: 1;
+            font-size: 15px;
+            color: var(--text-primary);
+        }
+
+        /* ============================================
+           PROCESSING
+           ============================================ */
+        .processing-animation {
+            text-align: center;
+            padding: var(--spacing-xl);
+        }
+
+        .spinner {
+            width: 80px;
+            height: 80px;
+            margin: 0 auto var(--spacing-lg);
+            border: 4px solid var(--divider);
+            border-top-color: var(--primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .processing-text {
+            font-size: 18px;
+            font-weight: 500;
+            margin-bottom: var(--spacing-sm);
+        }
+
+        .processing-subtext {
+            font-size: 14px;
+            color: var(--text-secondary);
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 4px;
+            background: var(--divider);
+            border-radius: 2px;
+            overflow: hidden;
+            margin-top: var(--spacing-lg);
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: var(--primary);
+            transition: width 0.3s ease;
+        }
+
+        /* ============================================
+           CLIPS GRID
+           ============================================ */
+        .clips-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: var(--spacing-md);
+            margin-top: var(--spacing-lg);
+        }
+
+        .clip-item {
+            position: relative;
+            background: var(--bg-elevated);
+            border-radius: var(--radius-md);
+            overflow: hidden;
+            cursor: pointer;
+            transition: transform var(--transition);
+        }
+
+        .clip-item:active {
+            transform: scale(0.95);
+        }
+
+        .clip-thumbnail {
+            width: 100%;
+            aspect-ratio: 16/9;
+            object-fit: cover;
+            background: #000;
+        }
+
+        .clip-info {
+            padding: var(--spacing-sm);
+        }
+
+        .clip-number {
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--text-primary);
+        }
+
+        .clip-duration {
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .clip-checkbox {
+            position: absolute;
+            top: var(--spacing-sm);
+            right: var(--spacing-sm);
+            width: 24px;
+            height: 24px;
+            background: rgba(0, 0, 0, 0.6);
+            border: 2px solid white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 12px;
+        }
+
+        .clip-item.selected .clip-checkbox {
+            background: var(--primary);
+            border-color: var(--primary);
+        }
+
+        /* ============================================
+           BOTTOM SHEET
+           ============================================ */
+        .bottom-sheet {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: var(--bg-secondary);
+            border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+            box-shadow: 0 -4px 16px var(--shadow-elevated);
+            padding: var(--spacing-lg);
+            transform: translateY(100%);
+            transition: transform var(--transition);
+            z-index: 2000;
+        }
+
+        .bottom-sheet.active {
+            transform: translateY(0);
+        }
+
+        .sheet-handle {
+            width: 40px;
+            height: 4px;
+            background: var(--divider);
+            border-radius: 2px;
+            margin: 0 auto var(--spacing-md);
+        }
+
+        /* ============================================
+           SNACKBAR / TOAST
+           ============================================ */
+        .snackbar {
+            position: fixed;
+            bottom: var(--spacing-lg);
+            left: var(--spacing-md);
+            right: var(--spacing-md);
+            background: #323232;
+            color: white;
+            padding: var(--spacing-md);
+            border-radius: var(--radius-md);
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-md);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            transform: translateY(calc(100% + var(--spacing-lg)));
+            transition: transform var(--transition);
+            z-index: 3000;
+        }
+
+        .snackbar.active {
+            transform: translateY(0);
+        }
+
+        .snackbar i {
+            font-size: 20px;
+        }
+
+        .snackbar-text {
+            flex: 1;
+        }
+
+        /* ============================================
+           RESPONSIVE
+           ============================================ */
+        @media (min-width: 600px) {
+            .container {
+                max-width: 600px;
+                margin: 0 auto;
+            }
+
+            .app-bar {
+                max-width: 600px;
+                margin: 0 auto;
+            }
+        }
+
+        /* ============================================
+           UTILITY CLASSES
+           ============================================ */
+        .hidden {
+            display: none !important;
+        }
+
+        .mt-lg {
+            margin-top: var(--spacing-lg);
+        }
+
+        .text-center {
+            text-align: center;
+        }
+
+        .text-primary {
+            color: var(--primary);
+        }
+
+        .text-success {
+            color: var(--success);
+        }
+
+        .text-error {
+            color: var(--error);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- APP BAR -->
+    <div class="app-bar">
+        <h1>Nitesh</h1>
+        <button class="icon-btn" id="themeToggle" title="Toggle Dark Mode">
+            <i class="fas fa-moon"></i>
+        </button>
+    </div>
+
+    <!-- MAIN CONTAINER -->
+    <div class="container">
+
+        <!-- ============================================
+             SCREEN 1: UPLOAD
+             ============================================ -->
+        <div class="screen active" id="uploadScreen">
+            <div class="card">
+                <h2 class="card-title">Upload Video</h2>
+                <p class="card-subtitle">Select a video from your device or paste a link</p>
+
+                <div class="upload-area" id="uploadArea">
+                    <i class="fas fa-cloud-upload upload-icon"></i>
+                    <div class="upload-text">Tap to select video</div>
+                    <div class="upload-subtext">Supports MP4, AVI, MOV, MKV</div>
+                </div>
+
+                <input type="file" id="videoInput" accept="video/*">
+
+                <div class="video-preview" id="videoPreviewSection">
+                    <div class="video-container">
+                        <video id="previewVideo" controls></video>
+                    </div>
+                    <div class="video-info">
+                        <div class="info-row">
+                            <span class="info-label">Duration:</span>
+                            <span class="info-value" id="videoDuration">--</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">Size:</span>
+                            <span class="info-value" id="videoSize">--</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">Resolution:</span>
+                            <span class="info-value" id="videoResolution">--</span>
+                        </div>
+                    </div>
+                </div>
+
+                <button class="btn btn-primary mt-lg hidden" id="proceedToSettings">
+                    Next <i class="fas fa-arrow-right"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- ============================================
+             SCREEN 2: SETTINGS
+             ============================================ -->
+        <div class="screen" id="settingsScreen">
+            <div class="card">
+                <h2 class="card-title">Clip Settings</h2>
+                <p class="card-subtitle">Configure how your video will be split</p>
+
+                <div class="setting-item">
+                    <div class="setting-label">Preferred Clip Length</div>
+                    <div class="radio-group" id="clipLengthOptions">
+                        <div class="radio-item selected" data-value="auto">
+                            <div class="radio-circle"></div>
+                            <div class="radio-label">Auto (Smart Split)</div>
+                        </div>
+                        <div class="radio-item" data-value="30">
+                            <div class="radio-circle"></div>
+                            <div class="radio-label">30 seconds</div>
+                        </div>
+                        <div class="radio-item" data-value="30-60">
+                            <div class="radio-circle"></div>
+                            <div class="radio-label">30-60 seconds</div>
+                        </div>
+                        <div class="radio-item" data-value="60-90">
+                            <div class="radio-circle"></div>
+                            <div class="radio-label">60-90 seconds</div>
+                        </div>
+                        <div class="radio-item" data-value="90-180">
+                            <div class="radio-circle"></div>
+                            <div class="radio-label">90 seconds - 3 minutes</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="setting-item">
+                    <div class="setting-label">Number of Clips</div>
+                    <div class="setting-description" id="clipsEstimate">Based on video duration</div>
+                    <div class="radio-group" id="clipCountOptions">
+                        <!-- Will be populated dynamically -->
+                    </div>
+                </div>
+
+                <div class="btn-group mt-lg">
+                    <button class="btn btn-secondary" id="backToUpload">
+                        <i class="fas fa-arrow-left"></i> Back
+                    </button>
+                    <button class="btn btn-primary" id="startProcessing">
+                        Process <i class="fas fa-wand-magic-sparkles"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ============================================
+             SCREEN 3: PROCESSING
+             ============================================ -->
+        <div class="screen" id="processingScreen">
+            <div class="card">
+                <div class="processing-animation">
+                    <div class="spinner"></div>
+                    <div class="processing-text">Processing Video</div>
+                    <div class="processing-subtext" id="processingStatus">Analyzing video...</div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ============================================
+             SCREEN 4: PREVIEW
+             ============================================ -->
+        <div class="screen" id="previewScreen">
+            <div class="card">
+                <h2 class="card-title">Generated Clips</h2>
+                <p class="card-subtitle">Select clips to download</p>
+
+                <div class="clips-grid" id="clipsGrid">
+                    <!-- Clips will be populated here -->
+                </div>
+
+                <div class="btn-group mt-lg">
+                    <button class="btn btn-secondary" id="selectAllClips">
+                        <i class="fas fa-check-double"></i> Select All
+                    </button>
+                    <button class="btn btn-primary" id="proceedToExport">
+                        Export <i class="fas fa-download"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ============================================
+             SCREEN 5: EXPORT
+             ============================================ -->
+        <div class="screen" id="exportScreen">
+            <div class="card">
+                <h2 class="card-title">Export Settings</h2>
+                <p class="card-subtitle">Choose quality for your clips</p>
+
+                <div class="setting-item">
+                    <div class="setting-label">Video Quality</div>
+                    <div class="radio-group" id="qualityOptions">
+                        <div class="radio-item" data-value="360">
+                            <div class="radio-circle"></div>
+                            <div class="radio-label">360p (Small file size)</div>
+                        </div>
+                        <div class="radio-item selected" data-value="720">
+                            <div class="radio-circle"></div>
+                            <div class="radio-label">720p (Recommended)</div>
+                        </div>
+                        <div class="radio-item" data-value="1080">
+                            <div class="radio-circle"></div>
+                            <div class="radio-label">1080p (Best quality)</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="btn-group mt-lg">
+                    <button class="btn btn-secondary" id="backToPreview">
+                        <i class="fas fa-arrow-left"></i> Back
+                    </button>
+                    <button class="btn btn-primary" id="startExport">
+                        Download <i class="fas fa-download"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- SNACKBAR -->
+    <div class="snackbar" id="snackbar">
+        <i class="fas fa-check-circle"></i>
+        <div class="snackbar-text" id="snackbarText">Action completed</div>
+    </div>
+
+    <script>
+        // ============================================
+        // APP STATE
+        // ============================================
+        const AppState = {
+            currentScreen: 'uploadScreen',
+            videoFile: null,
+            videoUrl: null,
+            videoDuration: 0,
+            clipLength: 'auto',
+            clipCount: 5,
+            selectedClips: [],
+            exportQuality: '720',
+            ffmpeg: null,
+            clips: []
+        };
+
+        // ============================================
+        // UTILITY FUNCTIONS
+        // ============================================
+        function showScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(screen => {
+                screen.classList.remove('active');
+            });
+            document.getElementById(screenId).classList.add('active');
+            AppState.currentScreen = screenId;
+        }
+
+        function showSnackbar(message, icon = 'fa-check-circle') {
+            const snackbar = document.getElementById('snackbar');
+            const snackbarText = document.getElementById('snackbarText');
+            const iconElement = snackbar.querySelector('i');
+            
+            iconElement.className = `fas ${icon}`;
+            snackbarText.textContent = message;
+            snackbar.classList.add('active');
+            
+            setTimeout(() => {
+                snackbar.classList.remove('active');
+            }, 3000);
+        }
+
+        function formatDuration(seconds) {
+            const hours = Math.floor(seconds / 3600);
+            const minutes = Math.floor((seconds % 3600) / 60);
+            const secs = Math.floor(seconds % 60);
+            
+            if (hours > 0) {
+                return `${hours}:${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+            }
+            return `${minutes}:${String(secs).padStart(2, '0')}`;
+        }
+
+        function formatFileSize(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(2) + ' KB';
+            if (bytes < 1024 * 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+            return (bytes / (1024 * 1024 * 1024)).toFixed(2) + ' GB';
+        }
+
+        // ============================================
+        // THEME TOGGLE
+        // ============================================
+        const themeToggle = document.getElementById('themeToggle');
+        const body = document.body;
+        
+        // Check saved theme
+        if (localStorage.getItem('darkMode') === 'true') {
+            body.classList.add('dark-mode');
+            themeToggle.querySelector('i').classList.replace('fa-moon', 'fa-sun');
+        }
+
+        themeToggle.addEventListener('click', () => {
+            body.classList.toggle('dark-mode');
+            const isDark = body.classList.contains('dark-mode');
+            localStorage.setItem('darkMode', isDark);
+            
+            const icon = themeToggle.querySelector('i');
+            if (isDark) {
+                icon.classList.replace('fa-moon', 'fa-sun');
+            } else {
+                icon.classList.replace('fa-sun', 'fa-moon');
+            }
+        });
+
+        // ============================================
+        // UPLOAD SCREEN
+        // ============================================
+        const uploadArea = document.getElementById('uploadArea');
+        const videoInput = document.getElementById('videoInput');
+        const previewVideo = document.getElementById('previewVideo');
+        const videoPreviewSection = document.getElementById('videoPreviewSection');
+        const proceedToSettings = document.getElementById('proceedToSettings');
+
+        uploadArea.addEventListener('click', () => {
+            videoInput.click();
+        });
+
+        videoInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                handleVideoFile(file);
+            }
+        });
+
+        function handleVideoFile(file) {
+            AppState.videoFile = file;
+            const url = URL.createObjectURL(file);
+            AppState.videoUrl = url;
+            
+            previewVideo.src = url;
+            videoPreviewSection.classList.add('active');
+            proceedToSettings.classList.remove('hidden');
+
+            previewVideo.addEventListener('loadedmetadata', () => {
+                const duration = previewVideo.duration;
+                const width = previewVideo.videoWidth;
+                const height = previewVideo.videoHeight;
+                
+                AppState.videoDuration = duration;
+                
+                document.getElementById('videoDuration').textContent = formatDuration(duration);
+                document.getElementById('videoSize').textContent = formatFileSize(file.size);
+                document.getElementById('videoResolution').textContent = `${width}x${height}`;
+            });
+
+            showSnackbar('Video loaded successfully!', 'fa-check-circle');
+        }
+
+        proceedToSettings.addEventListener('click', () => {
+            setupSettingsScreen();
+            showScreen('settingsScreen');
+        });
+
+        // ============================================
+        // SETTINGS SCREEN
+        // ============================================
+        function setupSettingsScreen() {
+            const duration = AppState.videoDuration;
+            const clipCountOptions = document.getElementById('clipCountOptions');
+            
+            // Calculate recommended clips based on duration
+            let recommendedClips;
+            if (duration >= 3600) {
+                recommendedClips = [15, 20, 25, 30];
+            } else if (duration >= 1200) {
+                recommendedClips = [10, 15, 20];
+            } else {
+                recommendedClips = [5, 8, 10];
+            }
+
+            clipCountOptions.innerHTML = recommendedClips.map((count, index) => `
+                <div class="radio-item ${index === 1 ? 'selected' : ''}" data-value="${count}">
+                    <div class="radio-circle"></div>
+                    <div class="radio-label">${count} clips</div>
+                </div>
+            `).join('');
+
+            AppState.clipCount = recommendedClips[1];
+
+            // Setup radio groups
+            setupRadioGroup('clipLengthOptions');
+            setupRadioGroup('clipCountOptions');
+        }
+
+        function setupRadioGroup(groupId) {
+            const group = document.getElementById(groupId);
+            const items = group.querySelectorAll('.radio-item');
+            
+            items.forEach(item => {
+                item.addEventListener('click', () => {
+                    items.forEach(i => i.classList.remove('selected'));
+                    item.classList.add('selected');
+                    
+                    const value = item.getAttribute('data-value');
+                    if (groupId === 'clipLengthOptions') {
+                        AppState.clipLength = value;
+                    } else if (groupId === 'clipCountOptions') {
+                        AppState.clipCount = parseInt(value);
+                    } else if (groupId === 'qualityOptions') {
+                        AppState.exportQuality = value;
+                    }
+                });
+            });
+        }
+
+        document.getElementById('backToUpload').addEventListener('click', () => {
+            showScreen('uploadScreen');
+        });
+
+        document.getElementById('startProcessing').addEventListener('click', () => {
+            showScreen('processingScreen');
+            processVideo();
+        });
+
+        // ============================================
+        // PROCESSING SCREEN
+        // ============================================
+        async function processVideo() {
+            const processingStatus = document.getElementById('processingStatus');
+            const progressFill = document.getElementById('progressFill');
+            
+            try {
+                // Initialize FFmpeg
+                processingStatus.textContent = 'Loading video processor...';
+                progressFill.style.width = '10%';
+                
+                if (!AppState.ffmpeg) {
+                    const { FFmpeg } = FFmpegWASM;
+                    AppState.ffmpeg = new FFmpeg();
+                    await AppState.ffmpeg.load();
+                }
+                
+                processingStatus.textContent = 'Analyzing video...';
+                progressFill.style.width = '30%';
+                
+                // Write video to FFmpeg filesystem
+                const videoData = await AppState.videoFile.arrayBuffer();
+                await AppState.ffmpeg.writeFile('input.mp4', new Uint8Array(videoData));
+                
+                processingStatus.textContent = 'Generating clips...';
+                progressFill.style.width = '50%';
+                
+                // Calculate clip segments
+                const segments = calculateSegments();
+                AppState.clips = segments;
+                
+                // Simulate processing time
+                for (let i = 0; i < segments.length; i++) {
+                    const progress = 50 + (i / segments.length) * 50;
+                    progressFill.style.width = progress + '%';
+                    processingStatus.textContent = `Processing clip ${i + 1} of ${segments.length}...`;
+                    await new Promise(resolve => setTimeout(resolve, 200));
+                }
+                
+                progressFill.style.width = '100%';
+                processingStatus.textContent = 'Complete!';
+                
+                setTimeout(() => {
+                    setupPreviewScreen();
+                    showScreen('previewScreen');
+                }, 500);
+                
+            } catch (error) {
+                console.error('Processing error:', error);
+                showSnackbar('Error processing video', 'fa-exclamation-circle');
+            }
+        }
+
+        function calculateSegments() {
+            const duration = AppState.videoDuration;
+            const clipCount = AppState.clipCount;
+            const segments = [];
+            
+            if (AppState.clipLength === 'auto') {
+                // Divide video into equal segments
+                const segmentDuration = duration / clipCount;
+                for (let i = 0; i < clipCount; i++) {
+                    segments.push({
+                        start: i * segmentDuration,
+                        end: Math.min((i + 1) * segmentDuration, duration),
+                        duration: Math.min(segmentDuration, duration - i * segmentDuration)
+                    });
+                }
+            } else if (AppState.clipLength.includes('-')) {
+                // Range-based splitting
+                const [min, max] = AppState.clipLength.split('-').map(Number);
+                let currentTime = 0;
+                while (currentTime < duration && segments.length < clipCount) {
+                    const clipDuration = Math.random() * (max - min) + min;
+                    const endTime = Math.min(currentTime + clipDuration, duration);
+                    segments.push({
+                        start: currentTime,
+                        end: endTime,
+                        duration: endTime - currentTime
+                    });
+                    currentTime = endTime;
+                }
+            } else {
+                // Fixed duration
+                const clipDuration = parseInt(AppState.clipLength);
+                for (let i = 0; i < clipCount && i * clipDuration < duration; i++) {
+                    segments.push({
+                        start: i * clipDuration,
+                        end: Math.min((i + 1) * clipDuration, duration),
+                        duration: Math.min(clipDuration, duration - i * clipDuration)
+                    });
+                }
+            }
+            
+            return segments;
+        }
+
+        // ============================================
+        // PREVIEW SCREEN
+        // ============================================
+        function setupPreviewScreen() {
+            const clipsGrid = document.getElementById('clipsGrid');
+            AppState.selectedClips = AppState.clips.map((_, i) => i);
+            
+            clipsGrid.innerHTML = AppState.clips.map((clip, index) => `
+                <div class="clip-item selected" data-index="${index}">
+                    <div class="clip-thumbnail" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);"></div>
+                    <div class="clip-checkbox"><i class="fas fa-check"></i></div>
+                    <div class="clip-info">
+                        <div class="clip-number">Clip ${index + 1}</div>
+                        <div class="clip-duration">${formatDuration(clip.duration)}</div>
+                    </div>
+                </div>
+            `).join('');
+
+            // Setup clip selection
+            const clipItems = clipsGrid.querySelectorAll('.clip-item');
+            clipItems.forEach(item => {
+                item.addEventListener('click', () => {
+                    const index = parseInt(item.getAttribute('data-index'));
+                    item.classList.toggle('selected');
+                    
+                    if (item.classList.contains('selected')) {
+                        if (!AppState.selectedClips.includes(index)) {
+                            AppState.selectedClips.push(index);
+                        }
+                    } else {
+                        AppState.selectedClips = AppState.selectedClips.filter(i => i !== index);
+                    }
+                });
+            });
+        }
+
+        document.getElementById('selectAllClips').addEventListener('click', function() {
+            const clipItems = document.querySelectorAll('.clip-item');
+            const allSelected = Array.from(clipItems).every(item => item.classList.contains('selected'));
+            
+            if (allSelected) {
+                clipItems.forEach(item => item.classList.remove('selected'));
+                AppState.selectedClips = [];
+                this.innerHTML = '<i class="fas fa-check-double"></i> Select All';
+            } else {
+                clipItems.forEach(item => item.classList.add('selected'));
+                AppState.selectedClips = AppState.clips.map((_, i) => i);
+                this.innerHTML = '<i class="fas fa-times"></i> Deselect All';
+            }
+        });
+
+        document.getElementById('proceedToExport').addEventListener('click', () => {
+            if (AppState.selectedClips.length === 0) {
+                showSnackbar('Please select at least one clip', 'fa-exclamation-circle');
+                return;
+            }
+            setupRadioGroup('qualityOptions');
+            showScreen('exportScreen');
+        });
+
+        // ============================================
+        // EXPORT SCREEN
+        // ============================================
+        document.getElementById('backToPreview').addEventListener('click', () => {
+            showScreen('previewScreen');
+        });
+
+        document.getElementById('startExport').addEventListener('click', async () => {
+            showScreen('processingScreen');
+            document.getElementById('processingStatus').textContent = 'Exporting clips...';
+            document.getElementById('progressFill').style.width = '0%';
+            
+            try {
+                for (let i = 0; i < AppState.selectedClips.length; i++) {
+                    const clipIndex = AppState.selectedClips[i];
+                    const clip = AppState.clips[clipIndex];
+                    
+                    const progress = (i / AppState.selectedClips.length) * 100;
+                    document.getElementById('progressFill').style.width = progress + '%';
+                    document.getElementById('processingStatus').textContent = `Exporting clip ${i + 1} of ${AppState.selectedClips.length}...`;
+                    
+                    await exportClip(clip, clipIndex);
+                }
+                
+                document.getElementById('progressFill').style.width = '100%';
+                showSnackbar('All clips downloaded!', 'fa-check-circle');
+                
+                setTimeout(() => {
+                    resetApp();
+                }, 2000);
+                
+            } catch (error) {
+                console.error('Export error:', error);
+                showSnackbar('Error exporting clips', 'fa-exclamation-circle');
+            }
+        });
+
+        async function exportClip(clip, index) {
+            const quality = AppState.exportQuality;
+            let scale = '';
+            
+            if (quality === '360') scale = 'scale=640:360';
+            else if (quality === '720') scale = 'scale=1280:720';
+            else if (quality === '1080') scale = 'scale=1920:1080';
+            
+            const outputName = `clip_${index + 1}.mp4`;
+            
+            await AppState.ffmpeg.exec([
+                '-i', 'input.mp4',
+                '-ss', clip.start.toString(),
+                '-t', clip.duration.toString(),
+                '-vf', scale,
+                '-c:v', 'libx264',
+                '-preset', 'ultrafast',
+                '-c:a', 'aac',
+                outputName
+            ]);
+            
+            const data = await AppState.ffmpeg.readFile(outputName);
+            downloadFile(data, outputName);
+        }
+
+        function downloadFile(data, filename) {
+            const blob = new Blob([data.buffer], { type: 'video/mp4' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function resetApp() {
+            AppState.videoFile = null;
+            AppState.videoUrl = null;
+            AppState.clips = [];
+            AppState.selectedClips = [];
+            
+            previewVideo.src = '';
+            videoPreviewSection.classList.remove('active');
+            proceedToSettings.classList.add('hidden');
+            videoInput.value = '';
+            
+            showScreen('uploadScreen');
+        }
+
+        // ============================================
+        // INITIALIZE
+        // ============================================
+        console.log('%cNitesh Video Clipper', 'color: #1976D2; font-size: 20px; font-weight: bold;');
+        console.log('%cPowered by FFmpeg.wasm', 'color: #4CAF50; font-size: 14px;');
+    </script>
+</body>
+</html>
